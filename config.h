@@ -20,5 +20,8 @@
 #define ERROR_FRAME 100
 #define SCALE_FACTOR 0.75
 
+#define LAYERSIZE 21
+#define LAYER_ITERATION 5 
+
 
 #endif

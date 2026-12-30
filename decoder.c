@@ -111,3 +111,79 @@ void FloodingDecoder(double *llr, int**H, int *decoded){
     free(matrix);
     free(llr_result);
 }
+
+
+void LayerDecoder(double *llr, int**H, int *decoded){
+    /* 
+    Flooding decoder, update llr information every iteration
+        step1. CN to VN update
+        step2. check if legal codeword (cH=0)
+        stpe3. VN to CN update
+        step4. back to step1.
+    */
+    
+    int i,j;
+    double **matrix = malloc(H_ROW * sizeof(*matrix));  // store the BP results
+    if(!matrix) return;
+    for(i=0;i<H_ROW;i++)
+        matrix[i] = calloc(H_COLUMN, sizeof(*matrix[i]));
+
+    double *llr_result = malloc(H_COLUMN * sizeof(*llr_result));    // decoded llr result: hard-decision(llr_result) = decoded
+    if(!llr_result) return;
+
+    
+    // initialized with channel llr value
+    // for(i=0;i<H_ROW;i++)
+    //     for(j=0;j<H_COLUMN;j++)
+    //         if(H[i][j]==1)
+    //             matrix[i][j] = llr[j];
+    //         else
+    //             matrix[i][j] = 0.0;
+
+    // initialized with channel llr value
+    for(i=0;i<H_COLUMN;i++)
+        llr_result[i] = llr[i];
+
+
+    if(H_ROW % LAYERSIZE != 0)  return;     // using the worng layersize
+    int LayerCount = H_ROW/LAYERSIZE;
+    int iteration,layer;
+    for(iteration=0; iteration<ITERATION_MAX; iteration++){
+        
+        for(layer=0;layer<LayerCount;layer++){
+
+            // per layer operation
+            for(i=layer*LAYERSIZE;i<(layer+1)*LAYERSIZE;i++){
+                
+                // VN to CN update
+                for(j=0;j<H_COLUMN;j++){
+                    if(H[i][j]==1){
+                        llr_result[j] -= matrix[i][j];
+                        matrix[i][j] = llr_result[j];
+                    }
+                }
+
+                // CN to VN update
+                MinSum(matrix[i], H[i]);    // operate for every row (that is, check node)
+            
+                
+                // Get the decoding LLR result
+                for(j=0;j<H_COLUMN;j++){
+                    if(H[i][j]==1)
+                        llr_result[j] += matrix[i][j];
+                }
+            
+            }
+        }
+        // Get hard-decision and check cH=0
+        for(i=0;i<H_COLUMN;i++)
+            decoded[i] = llr_result[i]>=0 ? 0 : 1;
+        if(isValidCodeword(H, decoded) == 1){   // legal codeword, early termination 
+            break;
+        }
+    }
+
+    for(i=0;i<H_ROW;i++) free(matrix[i]);
+    free(matrix);
+    free(llr_result);
+}

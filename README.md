@@ -53,3 +53,7 @@ the parameter of this codes
 裡面包含兩種 BP decoding 方法, 且目前都是使用 min-sum 的近似
 1. flooding decoding 
 2. layer decoding
+
+
+
+### flooding decoding
