@@ -8,15 +8,35 @@
 #include "AWGN.h"
 #include "decoder.h"
 
-void print_parameter(){
+typedef enum{
+    Flooding,
+    Layer
+} decoder_type;
+
+void print_parameter(decoder_type type){
     printf("LDPC code (N,K) = (%d, %d)\n", CODELENGTH, INFOLENGTH);
     printf("Scale factor = %f\n", SCALE_FACTOR);
-    printf("Iteration = %d\n", ITERATION_MAX);
+    switch(type){
+        case Flooding: 
+            printf("Flooding decoding, iteration = %d\n",ITERATION_MAX); 
+            break;
+        case Layer:
+            printf("Layer decoding, iteration = %d\n",LAYER_ITERATION); 
+            break;
+    }
     printf("Total Error Frame = %d\n\n", ERROR_FRAME);
 }
 
 int main(){
-    print_parameter();
+
+    // select used decoder
+    decoder_type type = Layer;
+    void (*decoder)(double *, int **, int *) = NULL;
+    switch(type){
+        case Flooding: decoder = FloodingDecoder; break;
+        case Layer: decoder = LayerDecoder; break;
+    }
+    print_parameter(type);
 
     int **H = NULL;
     int H_Size;
@@ -69,7 +89,7 @@ int main(){
             }
 
             // undergo decoder
-            FloodingDecoder(llr, H, decoded);
+            decoder(llr, H, decoded);
 
             // check decoding results
             int error_bit = 0;

@@ -49,9 +49,9 @@ static void MinSum(double *matrix, int *H){
 void FloodingDecoder(double *llr, int**H, int *decoded){
     /* 
     Flooding decoder, update llr information every iteration
-        step1. CN to VN update
+        step1. VN to CN update
+        stpe3. CN to VN update
         step2. check if legal codeword (cH=0)
-        stpe3. VN to CN update
         step4. back to step1.
     */
     
@@ -64,19 +64,24 @@ void FloodingDecoder(double *llr, int**H, int *decoded){
     double *llr_result = malloc(H_COLUMN * sizeof(*llr_result));    // decoded llr result: hard-decision(llr_result) = decoded
     if(!llr_result) return;
 
-    
 
     // initialized with channel llr value
-    for(i=0;i<H_ROW;i++)
-        for(j=0;j<H_COLUMN;j++)
-            if(H[i][j]==1)
-                matrix[i][j] = llr[j];
-            else
-                matrix[i][j] = 0.0;
+    for(i=0;i<H_COLUMN;i++)
+        llr_result[i] = llr[i];
 
 
     int iteration;
     for(iteration=0; iteration<ITERATION_MAX; iteration++){
+
+
+        // VN to CN update
+        for(i=0;i<H_ROW;i++){
+            for(j=0;j<H_COLUMN;j++){
+                if(H[i][j]==1)
+                    matrix[i][j] = llr_result[j] - matrix[i][j];
+            }
+        }
+
         
         // CN to VN update
         for(i=0;i<H_ROW;i++)
@@ -98,13 +103,7 @@ void FloodingDecoder(double *llr, int**H, int *decoded){
             break;
         }
 
-        // VN to CN update
-        for(i=0;i<H_ROW;i++){
-            for(j=0;j<H_COLUMN;j++){
-                if(H[i][j]==1)
-                    matrix[i][j] = llr_result[j] - matrix[i][j];
-            }
-        }
+
     }
 
     for(i=0;i<H_ROW;i++) free(matrix[i]);
@@ -115,11 +114,16 @@ void FloodingDecoder(double *llr, int**H, int *decoded){
 
 void LayerDecoder(double *llr, int**H, int *decoded){
     /* 
-    Flooding decoder, update llr information every iteration
-        step1. CN to VN update
-        step2. check if legal codeword (cH=0)
-        stpe3. VN to CN update
-        step4. back to step1.
+    Layer decoder, update llr information every Layer, Layer size normally use LAYERSIZE (QC-LDPC)
+        
+        iteration loop{
+            layer loop{
+                step1. VN to CN update
+                step2. CN to VN update
+                step3. update LLR
+            }
+            step3. check if legal codeword (cH=0)
+        }
     */
     
     int i,j;
@@ -133,20 +137,12 @@ void LayerDecoder(double *llr, int**H, int *decoded){
 
     
     // initialized with channel llr value
-    // for(i=0;i<H_ROW;i++)
-    //     for(j=0;j<H_COLUMN;j++)
-    //         if(H[i][j]==1)
-    //             matrix[i][j] = llr[j];
-    //         else
-    //             matrix[i][j] = 0.0;
-
-    // initialized with channel llr value
     for(i=0;i<H_COLUMN;i++)
         llr_result[i] = llr[i];
 
 
     if(H_ROW % LAYERSIZE != 0)  return;     // using the worng layersize
-    int LayerCount = H_ROW/LAYERSIZE;
+    int LayerCount = H_ROW/LAYERSIZE;   
     int iteration,layer;
     for(iteration=0; iteration<ITERATION_MAX; iteration++){
         
