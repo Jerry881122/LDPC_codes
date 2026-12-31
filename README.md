@@ -21,9 +21,28 @@
 
 ## LDPC
 the parameter of this codes
-> 1. Base matrix $16\times32$ with the identity size $21\times21$
-> 2. $(N,K)=(32\times21,16\times21)$
+1. Base matrix $16\times32$ 
+    - with cyclic-shifted identity (circulant permutation),  大小 21×21
+    - −1 代表 zero block
+    - shift s 代表 identity 向右 cyclic shift s
+    - QC-LDPC
+2. $(N,K)=(32\times21,16\times21)$
 
+## 執行程式 main.c
+### 挑選使用的 decoder
+```c
+typedef enum{
+    Flooding,
+    Layer
+} decoder_type;
+decoder_type type = Layer;
+```
+
+### 編譯與執行
+```bash
+gcc main.c hmatrix.c gmatrix.c AWGN.c decoder.c -o main -lm
+./main
+```
 
 ## gmatrix.c
 ### 概念
@@ -51,9 +70,47 @@ the parameter of this codes
 
 ## decoder.c
 裡面包含兩種 BP decoding 方法, 且目前都是使用 min-sum 的近似
-1. flooding decoding 
-2. layer decoding
-
-
+1. flooding decoding : 處理完所有的 check node, 再更新所有的 variable node
+2. layer decoding : 處理完部份的 check node (layer), 就更新 variable node
 
 ### flooding decoding
+    loop{
+        step1. VN to CN update
+        stpe3. CN to VN update (min-sum)
+        step2. update LLR and check if legal codeword (cH=0)
+    }
+
+- 用跟 H 大小相同的 matrix 進行操作, check node 的操作就是在 row 上作操作, variable node 的操作就是在 column 上操作
+1. 做完 VN to CN, 目前 matrix 裡都是 VN-to-CN 的資訊
+    - 目前的 decode LLR 扣掉這個 check node 本來的資訊, 避免重複計算
+    - 所以第一次就只有 channel LLR 的資訊, 因 check node 沒東西
+2. 做然 CN to VN, 目前 matrix 裡都是 CN-to-VN 的資訊 
+    - check node 做類似 SPC 的操作, 跟 variable node 說你可能的結果為何
+    - 實作用 min-sum
+3. 計算 decoded 結果
+    - 根據各個不同 check node 的意見和 channel 本身的結果, 算出 decoded LLR $(decoded_{llr} = channel_{llr}+\sum {CN2VN})$
+    - 做 hard-decision 來確認 $cH^t=0$
+
+
+### layer decoding
+```
+    Layer decoder, update llr information every Layer, Layer size normally use LAYERSIZE (QC-LDPC)
+        
+        iteration loop{
+            layer loop{
+                step1. VN to CN update
+                step2. CN to VN update
+                step3. update LLR
+            }
+            step3. check if legal codeword (cH=0)
+        }
+```
+- 每個 layer 
+    1. VN to CN, 以目前的 decoded LLR 進入, 但扣掉自己 check node 的資訊避免重複計算
+    2. CN to VN, layer 裡的每個 row 都做 min-sum
+    3. 計算 decoded 結果, 以目前 layer 的結果更新 decoded llr 的結果
+        - $decoded_{llr} = (channel_{llr}+\sum {CN2VN}) - CN2VN_{layerOld} + CN2VN_{layerNew}$
+
+- 全部的 layer 都算完, 完成一次 iteration 才 check decoded result
+    - 因為 $decoded_{llr}$ 一直都帶這所有 reference 的意見 (包含 channel llr, 所有 check node), 所以直接用
+    - 做 hard-decision 來確認 $cH^t=0$

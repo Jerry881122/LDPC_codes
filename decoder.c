@@ -50,8 +50,8 @@ void FloodingDecoder(double *llr, int**H, int *decoded){
     /* 
     Flooding decoder, update llr information every iteration
         step1. VN to CN update
-        stpe3. CN to VN update
-        step2. check if legal codeword (cH=0)
+        stpe2. CN to VN update
+        step3. check if legal codeword (cH=0)
         step4. back to step1.
     */
     
